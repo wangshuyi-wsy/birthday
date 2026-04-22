@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>生日快乐！</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #020202;
+            font-family: 'Microsoft YaHei', sans-serif;
+            touch-action: none; /* 禁止手机双击缩放 */
+        }
+        canvas {
+            display: block;
+        }
+        /* 文字容器 */
+        .content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 10;
+            pointer-events: none; /* 让点击事件穿透文字直达Canvas */
+            width: 80%;
+        }
+        /* 背景模糊遮罩，让文字更清晰 */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+            padding: 40px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+        h1 {
+            color: #fff;
+            font-size: 3.5rem;
+            margin: 0;
+            letter-spacing: 5px;
+            text-shadow: 0 0 10px #ff00de, 0 0 20px #ff00de;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        p {
+            color: #ffeb3b;
+            font-size: 1.2rem;
+            margin-top: 15px;
+            line-height: 1.6;
+        }
+        .hint {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.6);
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 10px #fff, 0 0 20px #fff, 0 0 30px #ff00de; }
+            to { text-shadow: 0 0 20px #fff, 0 0 40px #ff00de, 0 0 60px #ff00de; }
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="content">
+    <div class="glass">
+        <h1>黄楚棋生日快乐！</h1>
+        <p>愿你新的一岁<br>代码无Bug，发量浓密，<br>心想事成，万事胜意！</p>
+        <div class="hint">👇 点击屏幕 anywhere 放烟花 👇</div>
+    </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let cw = window.innerWidth;
+    let ch = window.innerHeight;
+    canvas.width = cw;
+    canvas.height = ch;
+
+    // 烟花数组
+    let fireworks = [];
+    // 粒子数组
+    let particles = [];
+
+    // 随机颜色
+    function randomColor() {
+        const colors = ['#ff0040', '#ff5e00', '#ffbd00', '#fff000', '#39ff14', '#00ffff', '#0040ff', '#bf00ff', '#ff00de'];
+        return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    // 粒子类
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.color = color;
+            this.radius = Math.random() * 3 + 1;
+            // 向四周爆炸的速度
+            const angle = Math.random() * 2 * Math.PI;
+            const speed = Math.random() * 5 + 1;
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.friction = 0.95; // 摩擦力，让粒子慢下来
+            this.gravity = 0.05;  // 重力，让粒子下垂
+            this.alpha = 1;
+            this.decay = Math.random() * 0.015 + 0.01; // 消失速度
+        }
+        update() {
+            this.vx *= this.friction;
+            this.vy *= this.friction;
+            this.vy += this.gravity;
+            this.x += this.vx;
+            this.y += this.vy;
+            this.alpha -= this.decay;
+        }
+        draw() {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter'; // 发光效果关键
+            ctx.globalAlpha = this.alpha;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    // 创建烟花爆炸
+    function createFirework(x, y) {
+        const color = randomColor();
+        const particleCount = 60; // 粒子数量
+        for (let i = 0; i < particleCount; i++) {
+            particles.push(new Particle(x, y, color));
+        }
+    }
+
+    // 动画循环
+    function animate() {
+        requestAnimationFrame(animate);
+        // 绘制半透明黑色背景，形成拖尾效果
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = 'lighter';
+
+        // 更新粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update();
+            particles[i].draw();
+            if (particles[i].alpha <= 0) {
+                particles.splice(i, 1);
+            }
+        }
+    }
+
+    // 监听点击/触摸事件
+    function handleInput(e) {
+        e.preventDefault();
+        let x, y;
+        if (e.type === 'touchstart') {
+            x = e.changedTouches[0].clientX;
+            y = e.changedTouches[0].clientY;
+        } else {
+            x = e.clientX;
+            y = e.clientY;
+        }
+        createFirework(x, y);
+    }
+
+    window.addEventListener('mousedown', handleInput);
+    window.addEventListener('touchstart', handleInput);
+
+    // 窗口大小改变时重置画布
+    window.addEventListener('resize', () => {
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = cw;
+        canvas.height = ch;
+    });
+
+    // 自动播放几个
+    setInterval(() => {
+        createFirework(Math.random() * cw, Math.random() * ch * 0.6);
+    }, 1000);
+
+    animate();
+</script>
+
+</body>
+</html>
